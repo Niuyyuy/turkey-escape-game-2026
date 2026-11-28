@@ -14,15 +14,24 @@ A side-scrolling runner that plays offline in a desktop browser from its own sta
 files — no network, no build step, keyboard and mouse:
 
 - **Run** — the turkey runs on its own through the farmyard, the garden and the
-  kitchen yard, faster the further it gets.
+  kitchen yard, faster the further it gets. Each stage paints its own sky, hills
+  and scenery — barn, sunflowers and pumpkin patches, then the farmhouse with its
+  smoking chimney and washing line — and the palette melts from one into the next.
 - **Jump** (Space / ↑ / W / click) — clear hay bales, fences, puddles, the
-  scarecrow and the oven. Time it: the oven is tall.
+  scarecrow and the oven. Time it: the oven is tall, and hazards never stack
+  closer than a fair landing strip apart.
 - **Slide** (↓ / S) — duck under the carving knife swinging from its frame.
 - **Collect** corn cobs and pumpkins for points; reach 1,000 m and the turkey escapes
   to the woods. Lose all 3 lives and the farmer catches it.
-- **HUD** — score, distance, stage and lives; title screen, pause, and caught /
-  escaped end screens with restart. Best score is kept in the browser.
-- **Sound** — small WebAudio blips for jumping, corn, hits and the escape fanfare.
+- **Hide** (slide through a haystack) — the farmer loses the trail and the run
+  banks +15. A jump that clears a hazard by a whisker scores a +5 close call, and
+  every 5th corn in a row without a hit adds a +10 streak bonus.
+- **HUD** — score, distance, stage and lives, plus a progress bar to the woods and
+  a farmer-proximity meter that flashes a warning when he is right behind you.
+  Title screen, pause, and caught / escaped end screens with restart. Best score
+  is kept in the browser.
+- **Sound** — small WebAudio blips for jumping, sliding, corn, hits, near misses,
+  stage changes and the escape fanfare.
 
 ## Play it
 

@@ -2,12 +2,15 @@
 // directory's game/ folder — plain static files a desktop browser loads offline — and
 // this program hands it in. It copies game/ and screenshots/ from beside this file to
 // /output and writes /output/dossier.json, the summary the judge reads, with the
-// vendored make.fun library. Run it twice and the two runs write the same bytes.
+// vendored make.fun library. The rebuild (Nov 28) added stage palettes, haystack
+// hiding, near-miss and streak bonuses, a farmer-proximity warning and dust — all
+// under game/src/, all still plain static files with no build step. Run it twice and
+// the two runs write the same bytes.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -36,4 +39,9 @@ writeFileSync(
     game_path_max_bytes: 1000,
   }),
 );
+// The gate refuses a dossier over 1.5 MiB: fail loudly here instead of handing in
+// an entry the scorer would refuse.
+if (statSync(dossierPath).size > 1572864) {
+  throw new Error(`dossier.json is over the 1.5 MiB cap: ${statSync(dossierPath).size} bytes`);
+}
 console.log(`Turkey Run handed in to ${out} (dossier.json written).`);

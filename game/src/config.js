@@ -27,6 +27,18 @@ export const LIVES = 3;
 /** How far the turkey has to run to reach the woods and escape. */
 export const ESCAPE_DISTANCE = 1000;
 
+/** Points the turkey banks for every metre run, before corn and bonuses. */
+export const POINTS_PER_METRE = 0.5;
+
+/** Bonus for clearing a hazard by a whisker, and for a run of corn with no hit. */
+export const NEAR_MISS_POINTS = 5;
+export const STREAK_EVERY = 5;
+export const STREAK_POINTS = 10;
+
+/** Points and farmer ground won by sliding through a haystack unseen. */
+export const HIDE_POINTS = 15;
+export const HIDE_GAP_WON = 50;
+
 /** The farmer starts this far behind the turkey and closes in on every hit. */
 export const FARMER = {
   startGap: 250,
@@ -35,17 +47,55 @@ export const FARMER = {
   hitLoss: 85,
   /** Gap the turkey wins back each clean second of running. */
   recovery: 12,
+  /** Below this gap the farmer is close enough to warn about. */
+  closeGap: 130,
+  /** Above this gap the farmer has lost the trail and starts searching. */
+  lostGap: 220,
 };
 
 /** Scroll speed grows with distance, from the farmyard to the kitchen yard. */
 export const SPEED = { start: 330, perMetre: 0.32, max: 640 };
 
-/** Stages of the run, by distance in metres. */
+/** Stages of the run, by distance in metres. Each stage paints its own sky, hills and
+ *  ground, so the farmyard, the garden and the kitchen yard read as different places. */
 export const STAGES = [
-  { from: 0, name: 'FARMYARD', colour: '#b4762a' },
-  { from: 300, name: 'GARDEN', colour: '#5d7a2e' },
-  { from: 600, name: 'KITCHEN YARD', colour: '#8a4a2b' },
+  {
+    from: 0,
+    name: 'FARMYARD',
+    colour: '#b4762a',
+    sky: ['#f7b267', '#f4845f', '#e85d3d'],
+    hillFar: '#a86f3c',
+    hillNear: '#8a5a2e',
+    ground: '#7a5230',
+    path: '#c99a5b',
+    grass: '#7d9b3f',
+  },
+  {
+    from: 300,
+    name: 'GARDEN',
+    colour: '#5d7a2e',
+    sky: ['#a8d8a0', '#7fb069', '#4d7c4d'],
+    hillFar: '#5d7a3e',
+    hillNear: '#47632e',
+    ground: '#5d6e33',
+    path: '#a8874f',
+    grass: '#8fae4e',
+  },
+  {
+    from: 600,
+    name: 'KITCHEN YARD',
+    colour: '#8a4a2b',
+    sky: ['#e8a56b', '#c96f4a', '#8a4a3a'],
+    hillFar: '#7a4a30',
+    hillNear: '#5d3822',
+    ground: '#6b4630',
+    path: '#b08a5a',
+    grass: '#6e7a35',
+  },
 ];
+
+/** Metres over which the palette melts from one stage into the next. */
+export const STAGE_BLEND_METRES = 40;
 
 /** Obstacles: what spawns, how big it is, and how the turkey gets past it. */
 export const HAZARDS = {
@@ -55,12 +105,23 @@ export const HAZARDS = {
   oven: { width: 90, height: 100, pass: 'jump' },
   knife: { width: 30, height: 150, pass: 'slide' },
   scarecrow: { width: 60, height: 130, pass: 'jump' },
+  haystack: { width: 92, height: 72, pass: 'slide' },
 };
 
 export const CORN = { size: 26, points: 10, arc: 5 };
 
 /** Seconds between obstacle spawns, shrinking as the run gets faster. */
-export const SPAWN = { first: 1.15, start: 1.35, fastest: 0.7, perMetre: 0.00045 };
+export const SPAWN = {
+  first: 1.15,
+  start: 1.35,
+  fastest: 0.7,
+  perMetre: 0.00045,
+  /** No hazard spawns while another sits this close to the right edge: the turkey
+   *  always gets a fair landing strip between two obstacles. */
+  minGapPx: 430,
+  /** Chance a haystack hide-spot rolls in beside a hazard. */
+  haystackChance: 0.16,
+};
 
 /** How many moving things can exist at once; the pool is allocated once, at boot. */
 export const POOL_SIZE = 48;
@@ -103,6 +164,16 @@ export const PALETTE = {
   muted: '#f2c9a0',
   heart: '#e5534b',
   heartEmpty: '#5a4030',
+  warning: '#ffcf3d',
+  danger: '#ff5340',
+  woods: '#2e5d33',
+  woodsDark: '#1e4226',
+  sunflower: '#f2c94c',
+  sunflowerCentre: '#6e4a22',
+  houseWall: '#e8d9b0',
+  houseRoof: '#8a3a2a',
+  windowLit: '#ffd97a',
+  smoke: 'rgba(232, 224, 208, 0.55)',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
