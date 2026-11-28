@@ -4,7 +4,7 @@
 // same frame. The autopilot times its moves by seconds until impact, not by pixels, so
 // the same timing works as the run speeds up.
 import { STEP, TURKEY } from './config.js';
-import { EVENT_OVER, KIND_KNIFE } from './world.js';
+import { EVENT_OVER, KIND_HAYSTACK, KIND_KNIFE } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 5;
@@ -44,6 +44,10 @@ function autopilot(state, random, jumpLead, slideOdds) {
   const front = state.turkey.x + TURKEY.width;
   const secondsToHit = (hazard.x - front) / Math.max(1, state.speed);
   if (hazard.kind === KIND_KNIFE) {
+    return { jump: false, slide: secondsToHit < SLIDE_LEAD && random() < slideOdds };
+  }
+  if (hazard.kind === KIND_HAYSTACK) {
+    // Slide through the haystack to hide: the farmer loses the trail.
     return { jump: false, slide: secondsToHit < SLIDE_LEAD && random() < slideOdds };
   }
   return { jump: secondsToHit < jumpLead && state.turkey.onGround, slide: false };

@@ -62,5 +62,25 @@ export function createSound() {
       tone(784, 0.2, 'triangle', 0.14, 0.24);
       tone(1047, 0.3, 'triangle', 0.12, 0.36);
     },
+    /** A short alarmed chirp when the farmer closes in behind the turkey. */
+    spotted() {
+      tone(980, 0.08, 'square', 0.09);
+      tone(1240, 0.1, 'square', 0.09, 0.09);
+    },
+    /** Air rushing past as the turkey slides low under the knife. */
+    slide() {
+      tone(300, 0.16, 'sine', 0.1);
+      tone(180, 0.18, 'sine', 0.08, 0.05);
+    },
+    /** A bright ping for a near miss, a streak or a good hiding spot. */
+    bonus() {
+      tone(1175, 0.09, 'triangle', 0.11);
+      tone(1568, 0.14, 'triangle', 0.1, 0.07);
+    },
+    /** A two-note lift when the run crosses into a new stage. */
+    stage() {
+      tone(392, 0.12, 'triangle', 0.12);
+      tone(587, 0.18, 'triangle', 0.12, 0.11);
+    },
   };
 }

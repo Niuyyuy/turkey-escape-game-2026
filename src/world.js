@@ -10,12 +10,18 @@ import {
   FARMER,
   FIELD,
   HAZARDS,
+  HIDE_GAP_WON,
+  HIDE_POINTS,
   LIVES,
+  NEAR_MISS_POINTS,
+  POINTS_PER_METRE,
   POOL_SIZE,
   SPAWN,
   SPEED,
   STAGES,
   STEP,
+  STREAK_EVERY,
+  STREAK_POINTS,
   TURKEY,
 } from './config.js';
 
@@ -27,11 +33,16 @@ export const KIND_KNIFE = 'knife';
 export const KIND_SCARECROW = 'scarecrow';
 export const KIND_CORN = 'corn';
 export const KIND_PUMPKIN = 'pumpkin';
+export const KIND_HAYSTACK = 'haystack';
 
 export const EVENT_HIT = 1;
 export const EVENT_CORN = 2;
 export const EVENT_OVER = 4;
 export const EVENT_ESCAPED = 8;
+export const EVENT_JUMP = 16;
+export const EVENT_SLIDE = 32;
+export const EVENT_BONUS = 64;
+export const EVENT_STAGE = 128;
 
 const METRES_PER_PIXEL = 1 / 50;
 
@@ -66,17 +77,32 @@ export function createWorld(random) {
     items,
     score: 0,
     cornPoints: 0,
+    /** Points from near misses, corn streaks and hiding, kept apart from corn. */
+    bonusPoints: 0,
+    /** Corn picked up since the last hit; every fifth earns a streak bonus. */
+    cornStreak: 0,
     lives: LIVES,
     distance: 0,
     speed: SPEED.start,
     stage: 0,
+    /** Seconds since the stage changed; the banner and palette melt use it. */
+    stageTime: 0,
     farmerGap: FARMER.startGap,
     elapsed: 0,
     spawnTimer: SPAWN.first,
     slowTimer: 0,
     escaped: false,
     caught: false,
+    /** A short-lived message for the renderer: near miss, streak, hidden, stage. */
+    notice: '',
+    noticeTimer: 0,
   };
+
+  /** Show a floating message for a couple of seconds. */
+  function flash(message) {
+    state.notice = message;
+    state.noticeTimer = 2;
+  }
 
   function reset() {
     turkey.y = FIELD.groundY - TURKEY.height;
@@ -89,16 +115,21 @@ export function createWorld(random) {
     for (const item of items) item.active = false;
     state.score = 0;
     state.cornPoints = 0;
+    state.bonusPoints = 0;
+    state.cornStreak = 0;
     state.lives = LIVES;
     state.distance = 0;
     state.speed = SPEED.start;
     state.stage = 0;
+    state.stageTime = 0;
     state.farmerGap = FARMER.startGap;
     state.elapsed = 0;
     state.spawnTimer = SPAWN.first;
     state.slowTimer = 0;
     state.escaped = false;
     state.caught = false;
+    state.notice = '';
+    state.noticeTimer = 0;
   }
 
   function freeItem() {
@@ -139,6 +170,36 @@ export function createWorld(random) {
     }
   }
 
+  function spawnHaystack() {
+    const item = freeItem();
+    if (item === null) return;
+    const dims = HAZARDS.haystack;
+    item.active = true;
+    item.kind = KIND_HAYSTACK;
+    item.width = dims.width;
+    item.height = dims.height;
+    // Offset from the hazard's spawn point: a haystack must never land on top of
+    // the hazard it rolled in with, and the turkey meets them one at a time.
+    item.x = FIELD.width + 40 + 260;
+    item.y = FIELD.groundY - dims.height;
+    item.phase = random() * Math.PI * 2;
+    item.scored = false;
+  }
+
+  /**
+   * True when the right edge is clear enough to spawn: no hazard sits within
+   * SPAWN.minGapPx of where the new one would appear, so two obstacles can never
+   * land on top of each other and the turkey always has a landing strip.
+   */
+  function clearToSpawn() {
+    for (const item of items) {
+      if (!item.active) continue;
+      if (item.kind === KIND_CORN || item.kind === KIND_PUMPKIN || item.kind === KIND_HAYSTACK) continue;
+      if (item.x > FIELD.width - SPAWN.minGapPx) return false;
+    }
+    return true;
+  }
+
   function spawnPumpkin() {
     const item = freeItem();
     if (item === null) return;
@@ -154,6 +215,21 @@ export function createWorld(random) {
 
   function spawnInterval() {
     return Math.max(SPAWN.fastest, SPAWN.start - SPAWN.perMetre * state.distance);
+  }
+
+  /**
+   * How close the turkey's feet came to clearing a hazard. A jump that sails just
+   * over the top, or a slide that slips just under the knife, earns a near miss.
+   */
+  function clearedByWhisker(item) {
+    if (item.kind === KIND_KNIFE) {
+      const bladeBottom = FIELD.groundY - 50;
+      const headroom = bladeBottom - (turkey.y + (turkey.sliding ? TURKEY.slideHeight : TURKEY.height));
+      return turkey.sliding && headroom < 26;
+    }
+    if (item.kind === KIND_PUDDLE) return false;
+    const feet = turkey.y + TURKEY.height;
+    return !turkey.onGround && feet > item.y && feet - item.y < 70;
   }
 
   function turkeyBox() {
@@ -179,24 +255,39 @@ export function createWorld(random) {
    * and nothing scores, so the title scene stays calm.
    */
   function step(dt, jump, slide, harmless) {
+    // A finished run stays finished: stepping again after caught or escaped must
+    // never take another life or bank another point.
+    if (state.caught || state.escaped) return 0;
     let events = 0;
     state.elapsed += dt;
-    state.stage = state.distance >= STAGES[2].from ? 2 : state.distance >= STAGES[1].from ? 1 : 0;
+    const nextStage = state.distance >= STAGES[2].from ? 2 : state.distance >= STAGES[1].from ? 1 : 0;
+    if (nextStage !== state.stage) {
+      state.stage = nextStage;
+      state.stageTime = 0;
+      if (!harmless) {
+        flash(`${STAGES[nextStage].name} — keep running!`);
+        events |= EVENT_STAGE;
+      }
+    }
+    state.stageTime += dt;
+    if (state.noticeTimer > 0) state.noticeTimer = Math.max(0, state.noticeTimer - dt);
 
     const slow = state.slowTimer > 0 ? 0.55 : 1;
     if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
     state.speed = Math.min(SPEED.max, SPEED.start + SPEED.perMetre * state.distance) * slow;
     state.distance += state.speed * dt * METRES_PER_PIXEL;
-    if (!harmless) state.score = Math.floor(state.distance / 10) + state.cornPoints;
+    if (!harmless) state.score = Math.floor(state.distance * POINTS_PER_METRE) + state.cornPoints + state.bonusPoints;
 
     // The turkey's legs: run, jump, fall, slide.
     if (jump && turkey.onGround && !turkey.sliding) {
       turkey.vy = -TURKEY.jumpSpeed;
       turkey.onGround = false;
+      events |= EVENT_JUMP;
     }
     if (slide && turkey.onGround && !turkey.sliding) {
       turkey.sliding = true;
       turkey.slideTimer = TURKEY.slideTime;
+      events |= EVENT_SLIDE;
     }
     if (turkey.sliding) {
       turkey.slideTimer -= dt;
@@ -219,9 +310,15 @@ export function createWorld(random) {
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
-      spawnHazard();
-      if (random() < 0.14) spawnPumpkin();
-      state.spawnTimer += spawnInterval();
+      if (clearToSpawn()) {
+        spawnHazard();
+        if (random() < 0.14) spawnPumpkin();
+        if (random() < SPAWN.haystackChance) spawnHaystack();
+        state.spawnTimer += spawnInterval();
+      } else {
+        // The edge is crowded: try again shortly instead of stacking hazards.
+        state.spawnTimer = 0.12;
+      }
     }
 
     const box = turkeyBox();
@@ -234,22 +331,51 @@ export function createWorld(random) {
         item.active = false;
         continue;
       }
+      // A hazard that slips past the turkey's tail without touching it is cleared:
+      // a whisker-clear earns a near-miss bonus.
+      if (!item.scored && item.x + item.width < turkey.x + 8 && item.kind !== KIND_CORN && item.kind !== KIND_PUMPKIN) {
+        item.scored = true;
+        if (!harmless && item.kind !== KIND_HAYSTACK && clearedByWhisker(item)) {
+          state.bonusPoints += NEAR_MISS_POINTS;
+          flash(`CLOSE ONE! +${NEAR_MISS_POINTS}`);
+          events |= EVENT_BONUS;
+        }
+      }
       if (harmless) continue;
       if (!overlaps(hazardBox(item), box)) continue;
       if (item.kind === KIND_CORN) {
         item.active = false;
         state.cornPoints += CORN.points;
+        state.cornStreak += 1;
         events |= EVENT_CORN;
+        if (state.cornStreak % STREAK_EVERY === 0) {
+          state.bonusPoints += STREAK_POINTS;
+          flash(`CORN STREAK x${state.cornStreak}! +${STREAK_POINTS}`);
+          events |= EVENT_BONUS;
+        }
       } else if (item.kind === KIND_PUMPKIN) {
         item.active = false;
         state.cornPoints += 25;
+        state.cornStreak += 1;
         events |= EVENT_CORN;
+      } else if (item.kind === KIND_HAYSTACK) {
+        // Hay is soft: running through it costs nothing, but sliding through it
+        // hides the turkey — the farmer loses the trail and the run banks points.
+        item.active = false;
+        if (turkey.sliding) {
+          state.bonusPoints += HIDE_POINTS;
+          state.farmerGap = Math.min(FARMER.startGap, state.farmerGap + HIDE_GAP_WON);
+          turkey.invulnerable = Math.max(turkey.invulnerable, 1.2);
+          flash(`HIDDEN IN THE HAY! +${HIDE_POINTS}`);
+          events |= EVENT_BONUS;
+        }
       } else if (item.kind === KIND_PUDDLE) {
         if (state.slowTimer === 0) state.slowTimer = 0.8;
         item.active = false;
       } else if (turkey.invulnerable === 0) {
         item.active = false;
         state.lives -= 1;
+        state.cornStreak = 0;
         state.farmerGap = Math.max(FARMER.minGap, state.farmerGap - FARMER.hitLoss);
         turkey.invulnerable = TURKEY.invulnerable;
         events |= EVENT_HIT;

@@ -5,9 +5,19 @@
 // ?seed=N fixes the run's random pattern. ?shot=start|play|chase|end (with &seed=N)
 // stages that scene instead of running the loop, paints it twice and sets
 // window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
+import { BEST_KEY, FARMER, LIVES, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_CORN, EVENT_ESCAPED, EVENT_HIT, EVENT_OVER } from './world.js';
+import {
+  createWorld,
+  EVENT_BONUS,
+  EVENT_CORN,
+  EVENT_ESCAPED,
+  EVENT_HIT,
+  EVENT_JUMP,
+  EVENT_OVER,
+  EVENT_SLIDE,
+  EVENT_STAGE,
+} from './world.js';
 import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { createSound } from './sound.js';
@@ -114,12 +124,19 @@ function runGame() {
       world.step(STEP, false, false, true);
       return;
     }
+    const gapBefore = world.state.farmerGap;
     const events = world.step(STEP, input.takeJump(), input.sliding(), false);
+    if (events & EVENT_JUMP) sound.jump();
+    if (events & EVENT_SLIDE) sound.slide();
+    if (events & EVENT_BONUS) sound.bonus();
+    if (events & EVENT_STAGE) sound.stage();
     if (events & EVENT_HIT) {
       sound.hit();
       announce(world.state.lives === 1 ? 'Hit. 1 life left. The farmer is close.' : `Hit. ${world.state.lives} lives left.`);
     }
     if (events & EVENT_CORN) sound.corn();
+    // The farmer crossing into grabbing range earns one alarmed chirp.
+    if (gapBefore > FARMER.closeGap && world.state.farmerGap <= FARMER.closeGap) sound.spotted();
     if (events & EVENT_ESCAPED) endGame(true);
     else if (events & EVENT_OVER) endGame(false);
   }
